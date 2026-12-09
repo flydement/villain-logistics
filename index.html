@@ -12,58 +12,119 @@
       <div class="title-wrap">
         <h1>反派后勤官</h1>
         <span class="badge">逆向塔防</span>
+        <span id="totalStars" class="star-pill" title="已获星级">★ 0 / 24</span>
       </div>
       <div class="top-controls">
         <select id="levelSelect" aria-label="选择关卡"></select>
+        <button id="btnPause" class="btn" disabled>暂停</button>
         <button id="btnSpeed" class="btn">倍速：1x</button>
-        <button id="btnReset" class="btn">重置配兵</button>
-        <button id="btnMute" class="btn">🔊</button>
+        <button id="btnReset" class="btn">重开</button>
+        <button id="btnMute" class="btn icon-btn" aria-label="静音切换">🔊</button>
       </div>
     </header>
 
     <div class="main-grid">
       <section class="board-area">
         <div class="hud-strip">
-          <div class="hud-item"><span>魔晶预算</span><strong id="hudBudget">100</strong></div>
-          <div class="hud-item"><span>突破目标</span><strong id="hudBreach">0 / 6</strong></div>
-          <div class="hud-item"><span>队列兵力</span><strong id="hudQueueCount">0</strong></div>
-          <div class="hud-item"><span>当前阶段</span><strong id="hudPhase">备战配兵</strong></div>
+          <div class="hud-item">
+            <span>魔晶预算</span>
+            <strong id="hudBudget">110</strong>
+          </div>
+          <div class="hud-item">
+            <span>突破目标</span>
+            <strong id="hudBreach">0 / 5</strong>
+          </div>
+          <div class="hud-item">
+            <span>队列 / 在场</span>
+            <strong id="hudQueueCount">0</strong>
+          </div>
+          <div class="hud-item">
+            <span>当前阶段</span>
+            <strong id="hudPhase">备战配兵</strong>
+          </div>
         </div>
-        <div class="canvas-box">
+
+        <div class="canvas-box" id="canvasBox">
           <canvas id="gameCanvas" width="760" height="460"></canvas>
+          <div id="towerTooltip" class="tower-tooltip hidden" role="tooltip"></div>
           <div id="overlay" class="overlay hidden">
             <div class="modal">
+              <div id="modalStars" class="modal-stars"></div>
               <h2 id="modalTitle">攻陷成功！</h2>
               <p id="modalDesc">英雄防线已被彻底击穿！</p>
+              <div id="modalStats" class="modal-stats"></div>
               <div class="modal-btns">
                 <button id="btnModalNext" class="btn primary">下一关</button>
-                <button id="btnModalRetry" class="btn">重新编排</button>
+                <button id="btnModalTweak" class="btn accent">微调上次配兵</button>
+                <button id="btnModalRetry" class="btn">清空重配</button>
               </div>
             </div>
           </div>
         </div>
+
         <div class="skills-bar">
-          <button id="skillSmoke" class="btn skill" disabled>💨 烟雾弹（点击防御塔致盲 3.5 秒）<span id="smokeCd">就绪</span></button>
-          <button id="skillRage" class="btn skill" disabled>🔥 狂暴药剂（全军加速 4 秒）<span id="rageCd">就绪</span></button>
+          <button id="skillSmoke" class="btn skill" disabled>
+            <div class="skill-fill" id="smokeFill"></div>
+            <div class="skill-body">
+              <div class="skill-name"><kbd>1</kbd> 💨 烟雾弹</div>
+              <div class="skill-sub">范围致盲塔 3.6s</div>
+            </div>
+            <span id="smokeCd" class="skill-cd">就绪</span>
+          </button>
+
+          <button id="skillRage" class="btn skill" disabled>
+            <div class="skill-fill" id="rageFill"></div>
+            <div class="skill-body">
+              <div class="skill-name"><kbd>2</kbd> 🔥 狂暴药剂</div>
+              <div class="skill-sub">全军加速+减伤 4.2s</div>
+            </div>
+            <span id="rageCd" class="skill-cd">就绪</span>
+          </button>
+
+          <button id="skillShield" class="btn skill" disabled>
+            <div class="skill-fill" id="shieldFill"></div>
+            <div class="skill-body">
+              <div class="skill-name"><kbd>3</kbd> 🛡️ 暗影护盾</div>
+              <div class="skill-sub">全军+48 护盾 4.5s</div>
+            </div>
+            <span id="shieldCd" class="skill-cd">就绪</span>
+          </button>
+        </div>
+
+        <div class="tip-bar">
+          <span class="tip-icon">📜</span>
+          <span id="levelTip" class="tip-text">悬停防御塔可查看射程与属性，点击地图路线也可切换进军通道。</span>
+          <span class="shortcut-hint">空格 出击/暂停 · Q/E 切路 · R 微调</span>
         </div>
       </section>
 
       <aside class="panel">
         <div class="panel-sec">
-          <h3>1. 选择进攻路线</h3>
+          <div class="sec-head">
+            <h3>1. 进攻路线</h3>
+            <span class="sec-sub">可点地图切换</span>
+          </div>
           <div id="laneBtns" class="lane-btns"></div>
         </div>
 
         <div class="panel-sec">
-          <h3>2. 招募魔王军（点击加入出兵队列）</h3>
+          <div class="sec-head">
+            <h3>2. 招募魔王军</h3>
+            <span class="sec-sub">点击 +1 · 右侧 +3</span>
+          </div>
           <div id="unitShop" class="unit-shop"></div>
         </div>
 
         <div class="panel-sec queue-sec">
           <div class="q-head">
             <h3>3. 出兵队列</h3>
-            <button id="btnClearQueue" class="mini-btn">清空</button>
+            <div class="q-actions">
+              <button id="btnUndo" class="mini-btn" title="撤回最后一个">撤回</button>
+              <button id="btnLoadLast" class="mini-btn" title="载入上次出击编队">上次</button>
+              <button id="btnClearQueue" class="mini-btn">清空</button>
+            </div>
           </div>
+          <div id="queueSummary" class="queue-summary">总生命 0 · 共 0 只</div>
           <div id="queueList" class="queue-list"><span class="muted">点击上方兵种编排波次…</span></div>
         </div>
 
@@ -71,6 +132,9 @@
       </aside>
     </div>
   </div>
+
+  <script src="js/audio.js"></script>
+  <script src="js/data.js"></script>
   <script src="js/game.js"></script>
 </body>
 </html>
