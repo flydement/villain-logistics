@@ -3,8 +3,17 @@
 
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
-  const W = canvas.width;
-  const H = canvas.height;
+  const W = 760;
+  const H = 460;
+
+  function setupDPR() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  setupDPR();
+  window.addEventListener("resize", setupDPR);
 
   const levelSelect = document.getElementById("levelSelect");
   const btnSpeed = document.getElementById("btnSpeed");
@@ -29,8 +38,26 @@
   const btnModalNext = document.getElementById("btnModalNext");
   const btnModalRetry = document.getElementById("btnModalRetry");
 
+  const STORE_KEY = "villain_logistics_save_v1";
+  let save = { cleared: {}, bestLeft: {}, muted: false };
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") {
+        save = { cleared: parsed.cleared || {}, bestLeft: parsed.bestLeft || {}, muted: !!parsed.muted };
+      }
+    }
+  } catch (e) {}
+
+  function persistSave() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(save)); } catch (e) {}
+  }
+
   let audioCtx = null;
-  let muted = false;
+  let muted = save.muted;
+  btnMute.textContent = muted ? "🔇" : "🔊";
+
   function play(freq, dur, type, vol) {
     if (muted) return;
     try {
@@ -69,13 +96,8 @@
       name: "第 1 关 · 哨所试探",
       budget: 110,
       goal: 5,
-      lanes: [
-        { name: "中路", pts: [{ x: 30, y: 230 }, { x: 260, y: 230 }, { x: 460, y: 150 }, { x: 710, y: 230 }] }
-      ],
-      towers: [
-        { type: "arrow", x: 260, y: 145 },
-        { type: "arrow", x: 460, y: 255 }
-      ]
+      lanes: [{ name: "中路", pts: [{ x: 30, y: 230 }, { x: 260, y: 230 }, { x: 460, y: 150 }, { x: 710, y: 230 }] }],
+      towers: [{ type: "arrow", x: 260, y: 145 }, { type: "arrow", x: 460, y: 255 }]
     },
     {
       name: "第 2 关 · 冰火分岔",
@@ -85,11 +107,7 @@
         { name: "上路（冰塔）", pts: [{ x: 30, y: 230 }, { x: 200, y: 100 }, { x: 540, y: 100 }, { x: 710, y: 230 }] },
         { name: "下路（重炮）", pts: [{ x: 30, y: 230 }, { x: 200, y: 360 }, { x: 540, y: 360 }, { x: 710, y: 230 }] }
       ],
-      towers: [
-        { type: "frost", x: 310, y: 155 },
-        { type: "arrow", x: 470, y: 155 },
-        { type: "cannon", x: 370, y: 300 }
-      ]
+      towers: [{ type: "frost", x: 310, y: 155 }, { type: "arrow", x: 470, y: 155 }, { type: "cannon", x: 370, y: 300 }]
     },
     {
       name: "第 3 关 · 炮火峡谷",
@@ -99,11 +117,7 @@
         { name: "上路", pts: [{ x: 30, y: 140 }, { x: 340, y: 140 }, { x: 540, y: 230 }, { x: 710, y: 230 }] },
         { name: "下路", pts: [{ x: 30, y: 330 }, { x: 340, y: 330 }, { x: 540, y: 230 }, { x: 710, y: 230 }] }
       ],
-      towers: [
-        { type: "cannon", x: 260, y: 235 },
-        { type: "frost", x: 450, y: 150 },
-        { type: "arrow", x: 560, y: 315 }
-      ]
+      towers: [{ type: "cannon", x: 260, y: 235 }, { type: "frost", x: 450, y: 150 }, { type: "arrow", x: 560, y: 315 }]
     },
     {
       name: "第 4 关 · 圣光防线",
@@ -143,9 +157,9 @@
   let levelIdx = 0;
   let speedMul = 1;
   let selectedLane = 0;
-  let phase = "prep"; // prep | battle | won | lost
+  let phase = "prep";
   let budgetLeft = 100;
-  let queue = []; // [{unitId, lane}]
+  let queue = [];
   let spawnQueue = [];
   let spawnTimer = 0;
   let activeMonsters = [];
@@ -162,9 +176,12 @@
     LEVELS.forEach((l, i) => {
       const opt = document.createElement("option");
       opt.value = i;
-      opt.textContent = l.name;
+      const mark = save.cleared[i] ? "✓ " : "";
+      const best = typeof save.bestLeft[i] === "number" ? ` (余${save.bestLeft[i]}💎)` : "";
+      opt.textContent = mark + l.name + best;
       levelSelect.appendChild(opt);
     });
+    levelSelect.value = levelIdx;
   }
 
   function renderUnitShop() {
@@ -240,12 +257,7 @@
     rageCd = 0;
     rageActive = 0;
     aimingSmoke = false;
-    towers = lv.towers.map((t) => ({
-      ...t,
-      spec: TOWER_TYPES[t.type],
-      cd: 0,
-      blindTimer: 0
-    }));
+    towers = lv.towers.map((t) => ({ ...t, spec: TOWER_TYPES[t.type], cd: 0, blindTimer: 0 }));
     overlay.classList.add("hidden");
     btnLaunch.disabled = false;
     skillSmoke.disabled = true;
@@ -302,7 +314,6 @@
     if (rageCd > 0) rageCd = Math.max(0, rageCd - sdt);
     if (rageActive > 0) rageActive = Math.max(0, rageActive - sdt);
 
-    // Spawn from queue
     if (spawnQueue.length > 0) {
       spawnTimer -= sdt;
       if (spawnTimer <= 0) {
@@ -312,7 +323,6 @@
       }
     }
 
-    // Move monsters & healing
     for (let i = activeMonsters.length - 1; i >= 0; i--) {
       const m = activeMonsters[i];
       if (m.slowTimer > 0) m.slowTimer -= sdt;
@@ -348,47 +358,28 @@
       }
     }
 
-    // Towers shoot
     for (const t of towers) {
-      if (t.blindTimer > 0) {
-        t.blindTimer -= sdt;
-        continue;
-      }
-      if (t.cd > 0) {
-        t.cd -= sdt;
-        continue;
-      }
+      if (t.blindTimer > 0) { t.blindTimer -= sdt; continue; }
+      if (t.cd > 0) { t.cd -= sdt; continue; }
       let best = null, bestProgress = -1;
       for (const m of activeMonsters) {
         if (Math.hypot(m.x - t.x, m.y - t.y) <= t.spec.range) {
           const prog = m.ptIdx * 1000 + m.x;
-          if (prog > bestProgress) {
-            bestProgress = prog;
-            best = m;
-          }
+          if (prog > bestProgress) { bestProgress = prog; best = m; }
         }
       }
       if (best) {
         t.cd = t.spec.cd;
         projectiles.push({
-          x: t.x, y: t.y,
-          tx: best.x, ty: best.y,
-          target: best,
-          speed: 360,
-          dmg: t.spec.dmg,
-          splash: t.spec.splash,
-          slow: t.spec.slow,
-          color: t.spec.color
+          x: t.x, y: t.y, tx: best.x, ty: best.y, target: best,
+          speed: 360, dmg: t.spec.dmg, splash: t.spec.splash, slow: t.spec.slow, color: t.spec.color
         });
       }
     }
 
-    // Projectiles
     for (let i = projectiles.length - 1; i >= 0; i--) {
       const p = projectiles[i];
-      if (p.target && activeMonsters.includes(p.target)) {
-        p.tx = p.target.x; p.ty = p.target.y;
-      }
+      if (p.target && activeMonsters.includes(p.target)) { p.tx = p.target.x; p.ty = p.target.y; }
       const dx = p.tx - p.x, dy = p.ty - p.y;
       const d = Math.hypot(dx, dy);
       if (d <= p.speed * sdt + 6) {
@@ -410,7 +401,6 @@
       }
     }
 
-    // Check dead monsters & slime split
     for (let i = activeMonsters.length - 1; i >= 0; i--) {
       const m = activeMonsters[i];
       if (m.hp <= 0) {
@@ -425,9 +415,15 @@
     const lv = LEVELS[levelIdx];
     if (breached >= lv.goal) {
       phase = "won";
+      save.cleared[levelIdx] = true;
+      if (typeof save.bestLeft[levelIdx] !== "number" || budgetLeft > save.bestLeft[levelIdx]) {
+        save.bestLeft[levelIdx] = budgetLeft;
+      }
+      persistSave();
+      populateSelect();
       play(660, 0.2, "triangle", 0.09);
       modalTitle.textContent = `攻陷 ${lv.name}！`;
-      modalDesc.textContent = `成功突破 ${breached} 只魔王军，剩余魔晶 ${budgetLeft}！`;
+      modalDesc.textContent = `成功突破 ${breached} 只魔王军，剩余魔晶 ${budgetLeft}（历史最高余量 ${save.bestLeft[levelIdx]}）！`;
       btnModalNext.style.display = levelIdx < LEVELS.length - 1 ? "inline-block" : "none";
       overlay.classList.remove("hidden");
     } else if (spawnQueue.length === 0 && activeMonsters.length === 0) {
@@ -447,7 +443,6 @@
     ctx.fillStyle = "#26301f";
     ctx.fillRect(0, 0, W, H);
 
-    // Draw lanes
     lv.lanes.forEach((ln, idx) => {
       ctx.save();
       ctx.strokeStyle = idx === selectedLane && phase === "prep" ? "#7a6345" : "#4f402e";
@@ -466,7 +461,6 @@
       ctx.restore();
     });
 
-    // Spawn & Hero Crystal
     ctx.fillStyle = "#9333ea";
     ctx.beginPath(); ctx.arc(30, 230, 18, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = "#fff"; ctx.font = "bold 11px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
@@ -476,15 +470,14 @@
     ctx.beginPath(); ctx.arc(710, 230, 22, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = "#082032"; ctx.fillText("主城", 710, 230);
 
-    // Towers
     for (const t of towers) {
       ctx.save();
       ctx.beginPath();
       ctx.arc(t.x, t.y, t.spec.range, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(255,255,255,0.035)";
       ctx.fill();
-      ctx.strokeStyle = aimingSmoke ? "rgba(96, 165, 250, 0.55)" : "rgba(255,255,255,0.1)";
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = aimingSmoke ? "rgba(96, 165, 250, 0.65)" : "rgba(255,255,255,0.1)";
+      ctx.lineWidth = aimingSmoke ? 1.8 : 1;
       ctx.stroke();
 
       ctx.fillStyle = t.blindTimer > 0 ? "#64748b" : t.spec.color;
@@ -503,7 +496,6 @@
       ctx.restore();
     }
 
-    // Monsters
     for (const m of activeMonsters) {
       ctx.save();
       ctx.fillStyle = m.color;
@@ -514,7 +506,6 @@
       ctx.lineWidth = 2;
       ctx.stroke();
 
-      // HP bar
       const bw = m.r * 2.2;
       const ratio = Math.max(0, m.hp / m.maxHp);
       ctx.fillStyle = "#1c1917";
@@ -524,7 +515,6 @@
       ctx.restore();
     }
 
-    // Projectiles
     for (const p of projectiles) {
       ctx.fillStyle = p.color;
       ctx.beginPath();
@@ -568,12 +558,12 @@
     updateHUD();
   });
 
-  canvas.addEventListener("click", (e) => {
+  canvas.addEventListener("pointerdown", (e) => {
     if (!aimingSmoke || phase !== "battle") return;
     const rect = canvas.getBoundingClientRect();
     const mx = ((e.clientX - rect.left) / rect.width) * W;
     const my = ((e.clientY - rect.top) / rect.height) * H;
-    const hit = towers.find((t) => Math.hypot(t.x - mx, t.y - my) < 28);
+    const hit = towers.find((t) => Math.hypot(t.x - mx, t.y - my) < 32);
     if (hit) {
       hit.blindTimer = 3.5;
       smokeCd = 9.0;
@@ -592,6 +582,17 @@
     updateHUD();
   });
 
+  window.addEventListener("keydown", (e) => {
+    if (e.target && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) return;
+    if (e.code === "Space") {
+      e.preventDefault();
+      if (phase === "prep") btnLaunch.click();
+      else if (phase === "battle") btnSpeed.click();
+    } else if (e.key === "1") skillSmoke.click();
+    else if (e.key === "2") skillRage.click();
+    else if (e.code === "KeyR") loadLevel(levelIdx);
+  });
+
   btnSpeed.addEventListener("click", () => {
     speedMul = speedMul === 1 ? 2 : 1;
     btnSpeed.textContent = `倍速：${speedMul}x`;
@@ -599,7 +600,9 @@
   btnReset.addEventListener("click", () => loadLevel(levelIdx));
   btnMute.addEventListener("click", () => {
     muted = !muted;
+    save.muted = muted;
     btnMute.textContent = muted ? "🔇" : "🔊";
+    persistSave();
   });
   levelSelect.addEventListener("change", () => loadLevel(Number(levelSelect.value)));
   btnModalNext.addEventListener("click", () => {
