@@ -80,6 +80,23 @@
       tag: "阵亡分裂",
       desc: "阵亡分裂出 2 只高速小史莱姆，人海冲塔利器"
     },
+    wraith: {
+      id: "wraith",
+      name: "幽影行者",
+      short: "幽影",
+      icon: "👻",
+      cost: 20,
+      hp: 102,
+      speed: 78,
+      r: 10.5,
+      armor: 0,
+      phaseStealth: true,
+      phaseDur: 2.0,
+      color: "#e2e8f0",
+      accent: "#6366f1",
+      tag: "半血潜行",
+      desc: "生命低于 55% 时进入 2 秒相位潜行，无法被塔锁定"
+    },
     lich: {
       id: "lich",
       name: "祭司巫妖",
@@ -109,10 +126,10 @@
       color: "#f87171",
       accent: "#7f1d1d",
       stunOnDeath: true,
-      stunRadius: 115,
+      stunRadius: 118,
       stunDur: 2.6,
       tag: "自爆瘫痪",
-      desc: "阵亡时引爆，使周围 115px 内防御塔瘫痪 2.6 秒"
+      desc: "阵亡时引爆，使周围 118px 内防御塔瘫痪 2.6 秒"
     }
   };
 
@@ -129,7 +146,7 @@
       splash: 0,
       slow: 0,
       chain: 0,
-      desc: "攻速快、单体点射。可用重甲盾兽人或暗影蝠群克制。"
+      desc: "攻速快、单体点射。可用重甲盾兽人、暗影蝠群或幽影行者克制。"
     },
     frost: {
       id: "frost",
@@ -157,7 +174,7 @@
       splash: 58,
       slow: 0,
       chain: 0,
-      desc: "大范围高伤溅射，克制脆皮扎堆。建议用暗影护盾或分散波次。"
+      desc: "大范围高伤溅射，克制脆皮扎堆。建议调为「分散」间隔或开暗影护盾。"
     },
     laser: {
       id: "laser",
@@ -171,7 +188,7 @@
       splash: 0,
       slow: 0,
       chain: 0,
-      desc: "超远射程、高单体光束伤害。适合暗影蝠群闪避或爆破地精瘫痪。"
+      desc: "超远射程、高单体光束伤害。适合暗影蝠群闪避、幽影潜行或爆破瘫痪。"
     },
     tesla: {
       id: "tesla",
@@ -185,7 +202,7 @@
       splash: 0,
       slow: 0,
       chain: 3,
-      desc: "连锁闪电同时弹射 3 名目标，克制人海。可用盾兽人+巫妖硬抗。"
+      desc: "连锁闪电同时弹射 3 名目标，克制人海。可用「分散」间隔或盾兽人+巫妖硬抗。"
     }
   };
 
@@ -195,12 +212,26 @@
     shield: { id: "shield", name: "暗影护盾", cd: 12.0, dur: 4.5, amount: 48 }
   };
 
+  const CADENCES = {
+    tight: { id: "tight", label: "紧凑", interval: 0.28, desc: "0.28s 密集冲锋，压制单体塔" },
+    normal: { id: "normal", label: "标准", interval: 0.44, desc: "0.44s 均衡队列推进" },
+    spread: { id: "spread", label: "分散", interval: 0.68, desc: "0.68s 拉开间距，克制重炮与雷电" }
+  };
+
+  const TECHS = [
+    { id: "budget", stars: 3, icon: "💎", name: "魔晶回收", desc: "每关初始魔晶预算 +15（无尽模式同样生效）" },
+    { id: "boots", stars: 6, icon: "👢", name: "疾行军靴", desc: "所有魔物基础移动速度 +10%" },
+    { id: "smokePlus", stars: 10, icon: "💨", name: "浓烟配方", desc: "烟雾弹覆盖半径 +22px，致盲时长 +0.8 秒" },
+    { id: "cooldown", stars: 15, icon: "⚡", name: "魔药速酿", desc: "狂暴药剂与暗影护盾冷却时间 -2.0 秒" },
+    { id: "dread", stars: 20, icon: "👑", name: "魔王威压", desc: "所有敌方防御塔攻击间隔 +10%（攻速降低）" }
+  ];
+
   const LEVELS = [
     {
       name: "第 1 关 · 哨所试探",
       budget: 110,
       goal: 5,
-      tip: "先派 1~2 只重甲盾兽人顶在最前，后面紧跟哥布林斥候或母体史莱姆即可轻松突破！",
+      tip: "先派 1~2 只重甲盾兽人顶在最前，后面紧跟哥布林斥候或母体史莱姆；拖拽队列芯片可随时调整站位顺序！",
       lanes: [
         { name: "中路", pts: [{ x: 42, y: 230 }, { x: 255, y: 230 }, { x: 460, y: 150 }, { x: 708, y: 230 }] }
       ],
@@ -213,7 +244,7 @@
       name: "第 2 关 · 冰火分岔",
       budget: 145,
       goal: 6,
-      tip: "上路有冰霜塔守卫，派免疫减速的火焰精灵领跑；下路有重炮塔，可用暗影护盾抗住溅射。",
+      tip: "上路有冰霜塔守卫，派免疫减速的火焰精灵领跑；下路有重炮塔，调为「分散」出兵间隔可大幅减少溅射战损。",
       lanes: [
         { name: "上路（冰塔）", pts: [{ x: 42, y: 230 }, { x: 195, y: 100 }, { x: 545, y: 100 }, { x: 708, y: 230 }] },
         { name: "下路（重炮）", pts: [{ x: 42, y: 230 }, { x: 195, y: 360 }, { x: 545, y: 360 }, { x: 708, y: 230 }] }
@@ -228,7 +259,7 @@
       name: "第 3 关 · 双门夹击",
       budget: 175,
       goal: 8,
-      tip: "上下两座魔门同时出兵可分散中路重炮火力！在交汇处投掷烟雾弹可同时致盲多座塔。",
+      tip: "上下两座魔门同时出兵可分散中路重炮火力！在交汇处投掷烟雾弹可同时致盲多座防御塔。",
       lanes: [
         { name: "北门", pts: [{ x: 42, y: 135 }, { x: 345, y: 135 }, { x: 545, y: 230 }, { x: 708, y: 230 }] },
         { name: "南门", pts: [{ x: 42, y: 325 }, { x: 345, y: 325 }, { x: 545, y: 230 }, { x: 708, y: 230 }] }
@@ -243,7 +274,7 @@
       name: "第 4 关 · 圣光走廊",
       budget: 215,
       goal: 9,
-      tip: "圣光塔射程远、单发伤害高，暗影蝠群的高闪避或爆破地精自爆瘫痪能大幅降低战损。",
+      tip: "圣光塔单发伤害高，试试新兵种「幽影行者」半血相位潜行穿塔，或用暗影蝠群闪避突围！",
       lanes: [
         { name: "上路", pts: [{ x: 42, y: 230 }, { x: 185, y: 88 }, { x: 560, y: 88 }, { x: 708, y: 230 }] },
         { name: "中路", pts: [{ x: 42, y: 230 }, { x: 375, y: 230 }, { x: 708, y: 230 }] },
@@ -260,7 +291,7 @@
       name: "第 5 关 · 雷霆峡湾",
       budget: 240,
       goal: 10,
-      tip: "新敌人【雷电塔】可连锁弹射 3 个目标！切忌纯哥布林扎堆，用盾兽人+祭司巫妖稳步推进，或分路进军。",
+      tip: "雷电塔可连锁弹射 3 个目标！切忌纯哥布林扎堆，切换为「分散」出兵间隔并配盾兽人+巫妖稳步推进。",
       lanes: [
         { name: "上弯道", pts: [{ x: 42, y: 145 }, { x: 240, y: 90 }, { x: 470, y: 145 }, { x: 708, y: 230 }] },
         { name: "下弯道", pts: [{ x: 42, y: 315 }, { x: 240, y: 370 }, { x: 470, y: 315 }, { x: 708, y: 230 }] }
@@ -269,14 +300,14 @@
         { type: "tesla", x: 265, y: 180 },
         { type: "tesla", x: 265, y: 280 },
         { type: "frost", x: 465, y: 230 },
-        { type: "laser", x: 580, y: 150 }
+        { type: "laser", x: 580, y: 150, elite: true }
       ]
     },
     {
       name: "第 6 关 · 十字火力网",
       budget: 270,
       goal: 11,
-      tip: "中央交叉点覆盖了重炮与雷电。先派爆破地精冲入中心瘫痪塔群，再开启狂暴药剂全军突进！",
+      tip: "中央交叉点由精英重炮与雷电守卫。派爆破地精冲入中心瘫痪塔群，再开启狂暴药剂全军突进！",
       lanes: [
         { name: "上翼", pts: [{ x: 42, y: 230 }, { x: 170, y: 80 }, { x: 550, y: 80 }, { x: 708, y: 230 }] },
         { name: "中锋", pts: [{ x: 42, y: 230 }, { x: 260, y: 192 }, { x: 480, y: 268 }, { x: 708, y: 230 }] },
@@ -284,7 +315,7 @@
       ],
       towers: [
         { type: "frost", x: 250, y: 122 },
-        { type: "cannon", x: 380, y: 168 },
+        { type: "cannon", x: 380, y: 168, elite: true },
         { type: "laser", x: 380, y: 298 },
         { type: "tesla", x: 540, y: 152 },
         { type: "cannon", x: 540, y: 308 }
@@ -294,15 +325,15 @@
       name: "第 7 关 · 冰霜要塞",
       budget: 295,
       goal: 12,
-      tip: "双冰塔配合双圣光塔会死死拖住慢速单位。火焰精灵、暗影蝠群配合母体史莱姆是破局关键。",
+      tip: "双冰塔配合精英圣光塔会死死拖住慢速单位。火焰精灵、幽影行者与暗影蝠群是高速破局关键。",
       lanes: [
         { name: "北雪径", pts: [{ x: 42, y: 120 }, { x: 260, y: 120 }, { x: 390, y: 230 }, { x: 560, y: 120 }, { x: 708, y: 230 }] },
         { name: "南雪径", pts: [{ x: 42, y: 340 }, { x: 260, y: 340 }, { x: 390, y: 230 }, { x: 560, y: 340 }, { x: 708, y: 230 }] }
       ],
       towers: [
         { type: "frost", x: 225, y: 230 },
-        { type: "laser", x: 325, y: 125 },
-        { type: "laser", x: 325, y: 335 },
+        { type: "laser", x: 325, y: 125, elite: true },
+        { type: "laser", x: 325, y: 335, elite: true },
         { type: "frost", x: 515, y: 230 },
         { type: "cannon", x: 615, y: 230 }
       ]
@@ -311,7 +342,7 @@
       name: "第 8 关 · 圣殿终局",
       budget: 340,
       goal: 15,
-      tip: "终极防线集齐全部五类防御塔！善用三路分兵、爆破瘫痪与三大战术技能连招，一举攻陷主城！",
+      tip: "终极防线集齐全部五类防御塔与多座精英塔！三路分兵、爆破瘫痪与三大技能连招齐发，一举攻陷主城！",
       lanes: [
         { name: "北突击", pts: [{ x: 42, y: 110 }, { x: 220, y: 78 }, { x: 530, y: 78 }, { x: 708, y: 230 }] },
         { name: "中决战", pts: [{ x: 42, y: 230 }, { x: 250, y: 230 }, { x: 470, y: 230 }, { x: 708, y: 230 }] },
@@ -320,13 +351,79 @@
       towers: [
         { type: "arrow", x: 215, y: 155 },
         { type: "frost", x: 215, y: 305 },
-        { type: "tesla", x: 365, y: 145 },
-        { type: "cannon", x: 365, y: 315 },
-        { type: "laser", x: 525, y: 155 },
+        { type: "tesla", x: 365, y: 145, elite: true },
+        { type: "cannon", x: 365, y: 315, elite: true },
+        { type: "laser", x: 525, y: 155, elite: true },
         { type: "tesla", x: 525, y: 305 }
       ]
     }
   ];
 
-  window.VL_DATA = { UNITS, TOWER_TYPES, SKILLS, LEVELS };
+  // Deterministic procedural generator for Endless Siege mode
+  const ENDLESS_TEMPLATES = [
+    {
+      lanes: [
+        { name: "北线", pts: [{ x: 42, y: 130 }, { x: 280, y: 95 }, { x: 520, y: 135 }, { x: 708, y: 230 }] },
+        { name: "南线", pts: [{ x: 42, y: 330 }, { x: 280, y: 365 }, { x: 520, y: 325 }, { x: 708, y: 230 }] }
+      ],
+      slots: [
+        { x: 235, y: 175 }, { x: 235, y: 285 }, { x: 390, y: 150 },
+        { x: 390, y: 310 }, { x: 545, y: 230 }, { x: 390, y: 230 }, { x: 595, y: 145 }
+      ]
+    },
+    {
+      lanes: [
+        { name: "上翼", pts: [{ x: 42, y: 230 }, { x: 185, y: 85 }, { x: 545, y: 85 }, { x: 708, y: 230 }] },
+        { name: "中锋", pts: [{ x: 42, y: 230 }, { x: 375, y: 230 }, { x: 708, y: 230 }] },
+        { name: "下翼", pts: [{ x: 42, y: 230 }, { x: 185, y: 375 }, { x: 545, y: 375 }, { x: 708, y: 230 }] }
+      ],
+      slots: [
+        { x: 270, y: 152 }, { x: 270, y: 308 }, { x: 425, y: 152 },
+        { x: 425, y: 308 }, { x: 555, y: 162 }, { x: 555, y: 298 }, { x: 350, y: 112 }
+      ]
+    },
+    {
+      lanes: [
+        { name: "上折道", pts: [{ x: 42, y: 120 }, { x: 250, y: 120 }, { x: 385, y: 230 }, { x: 555, y: 120 }, { x: 708, y: 230 }] },
+        { name: "下折道", pts: [{ x: 42, y: 340 }, { x: 250, y: 340 }, { x: 385, y: 230 }, { x: 555, y: 340 }, { x: 708, y: 230 }] }
+      ],
+      slots: [
+        { x: 215, y: 230 }, { x: 325, y: 125 }, { x: 325, y: 335 },
+        { x: 515, y: 230 }, { x: 612, y: 230 }, { x: 455, y: 135 }, { x: 455, y: 325 }
+      ]
+    }
+  ];
+
+  function generateEndlessLevel(waveNum) {
+    let s = (waveNum * 7919 + 1337) % 2147483647;
+    const rand = () => {
+      s = (s * 16807) % 2147483647;
+      return (s - 1) / 2147483646;
+    };
+    const tpl = ENDLESS_TEMPLATES[(waveNum - 1) % ENDLESS_TEMPLATES.length];
+    const towerPool = ["arrow", "frost", "cannon", "laser", "tesla"];
+    const towerCount = Math.min(tpl.slots.length, 3 + Math.floor((waveNum + 1) / 2));
+    const shuffledSlots = tpl.slots.slice().sort(() => rand() - 0.5).slice(0, towerCount);
+
+    const towers = shuffledSlots.map((pos, i) => {
+      const type = towerPool[Math.floor(rand() * towerPool.length)];
+      const eliteChance = Math.min(0.65, Math.max(0, (waveNum - 2) * 0.14));
+      return { type, x: pos.x, y: pos.y, elite: rand() < eliteChance || (waveNum >= 5 && i === 0) };
+    });
+
+    const budget = 170 + waveNum * 28;
+    const goal = 7 + waveNum;
+    return {
+      name: `无尽试炼 · 第 ${waveNum} 波`,
+      budget,
+      goal,
+      isEndless: true,
+      waveNum,
+      tip: `无尽第 ${waveNum} 波：敌方部署了 ${towerCount} 座防御塔（含 ${towers.filter((t) => t.elite).length} 座精英塔），根据塔型灵活调整出兵间隔与克制兵种！`,
+      lanes: tpl.lanes,
+      towers
+    };
+  }
+
+  window.VL_DATA = { UNITS, TOWER_TYPES, SKILLS, CADENCES, TECHS, LEVELS, generateEndlessLevel };
 })();

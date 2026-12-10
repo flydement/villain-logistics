@@ -87,6 +87,10 @@
       if (!canPlay("remove", 35)) return;
       tone(420, 280, 0.07, "triangle", 0.045);
     },
+    reorder() {
+      if (!canPlay("reorder", 40)) return;
+      tone(540, 680, 0.05, "sine", 0.035);
+    },
     horn() {
       if (!canPlay("horn", 200)) return;
       tone(196, 196, 0.16, "sawtooth", 0.055, 0);
@@ -95,7 +99,7 @@
     },
     arrow() {
       if (!canPlay("arrow", 70)) return;
-      tone(780, 420, 0.055, "triangle", 0.025);
+      tone(780, 420, 0.055, "triangle", 0.024);
     },
     frost() {
       if (!canPlay("frost", 110)) return;
@@ -103,7 +107,7 @@
     },
     cannon() {
       if (!canPlay("cannon", 130)) return;
-      tone(130, 42, 0.2, "sine", 0.08);
+      tone(130, 42, 0.2, "sine", 0.075);
       noise(0.18, 0.055, 480);
     },
     laser() {
@@ -119,6 +123,11 @@
       if (!canPlay("sapper", 120)) return;
       tone(170, 38, 0.28, "sawtooth", 0.085);
       noise(0.26, 0.07, 650);
+    },
+    phase() {
+      if (!canPlay("phase", 120)) return;
+      tone(740, 310, 0.18, "sine", 0.042);
+      noise(0.14, 0.03, 1800);
     },
     split() {
       if (!canPlay("split", 90)) return;
@@ -143,6 +152,10 @@
       if (!canPlay("shield", 150)) return;
       tone(392, 587.33, 0.16, "sine", 0.055);
       tone(587.33, 783.99, 0.2, "triangle", 0.045, 0.08);
+    },
+    tech() {
+      if (!canPlay("tech", 100)) return;
+      tone(587.33, 880, 0.14, "triangle", 0.055);
     },
     breach() {
       if (!canPlay("breach", 60)) return;

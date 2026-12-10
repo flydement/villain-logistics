@@ -12,9 +12,12 @@
       <div class="title-wrap">
         <h1>反派后勤官</h1>
         <span class="badge">逆向塔防</span>
-        <span id="totalStars" class="star-pill" title="已获星级">★ 0 / 24</span>
+        <span id="totalStars" class="star-pill" title="战役已获星级，可解锁后勤科技">★ 0 / 24</span>
+        <span id="endlessBestPill" class="endless-pill hidden" title="无尽试炼最高连胜波次">🔥 最高 0 波</span>
       </div>
       <div class="top-controls">
+        <button id="btnEndless" class="btn mode-btn" title="切换战役模式与无尽试炼模式">♾️ 无尽试炼</button>
+        <button id="btnTech" class="btn tech-btn" title="查看星级解锁的魔王后勤科技">🧪 科技 <span id="techBadge">0/5</span></button>
         <select id="levelSelect" aria-label="选择关卡"></select>
         <button id="btnPause" class="btn" disabled>暂停</button>
         <button id="btnSpeed" class="btn">倍速：1x</button>
@@ -28,7 +31,7 @@
         <div class="hud-strip">
           <div class="hud-item">
             <span>魔晶预算</span>
-            <strong id="hudBudget">110</strong>
+            <strong id="hudBudget">110 💎</strong>
           </div>
           <div class="hud-item">
             <span>突破目标</span>
@@ -36,7 +39,7 @@
           </div>
           <div class="hud-item">
             <span>队列 / 在场</span>
-            <strong id="hudQueueCount">0</strong>
+            <strong id="hudQueueCount">0 待出</strong>
           </div>
           <div class="hud-item">
             <span>当前阶段</span>
@@ -45,6 +48,8 @@
         </div>
 
         <div class="canvas-box" id="canvasBox">
+          <div class="breach-bar-track"><div id="breachBarFill" class="breach-bar-fill"></div></div>
+          <div id="buffBadges" class="buff-badges"></div>
           <canvas id="gameCanvas" width="760" height="460"></canvas>
           <div id="towerTooltip" class="tower-tooltip hidden" role="tooltip"></div>
           <div id="overlay" class="overlay hidden">
@@ -67,7 +72,7 @@
             <div class="skill-fill" id="smokeFill"></div>
             <div class="skill-body">
               <div class="skill-name"><kbd>1</kbd> 💨 烟雾弹</div>
-              <div class="skill-sub">范围致盲塔 3.6s</div>
+              <div class="skill-sub" id="smokeSub">范围致盲塔 3.6s</div>
             </div>
             <span id="smokeCd" class="skill-cd">就绪</span>
           </button>
@@ -93,24 +98,29 @@
 
         <div class="tip-bar">
           <span class="tip-icon">📜</span>
-          <span id="levelTip" class="tip-text">悬停防御塔可查看射程与属性，点击地图路线也可切换进军通道。</span>
-          <span class="shortcut-hint">空格 出击/暂停 · Q/E 切路 · R 微调</span>
+          <span id="levelTip" class="tip-text">点击防御塔可锁定射程与属性，点击地图路线可切换进军通道。</span>
+          <span class="shortcut-hint">空格 出击/暂停 · 1/2/3 技能 · Q/E 切路 · R 微调</span>
         </div>
       </section>
 
       <aside class="panel">
         <div class="panel-sec">
           <div class="sec-head">
-            <h3>1. 进攻路线</h3>
-            <span class="sec-sub">可点地图切换</span>
+            <h3>1. 进攻路线 & 出兵间隔</h3>
+            <span class="sec-sub">可点地图切路</span>
           </div>
           <div id="laneBtns" class="lane-btns"></div>
+          <div id="cadenceBtns" class="cadence-btns"></div>
         </div>
 
         <div class="panel-sec">
           <div class="sec-head">
             <h3>2. 招募魔王军</h3>
-            <span class="sec-sub">点击 +1 · 右侧 +3</span>
+            <div class="preset-btns">
+              <button class="preset-btn" data-preset="tank" title="盾兽人领衔 + 巫妖续航 + 冲锋兵">🛡️ 盾冲</button>
+              <button class="preset-btn" data-preset="rush" title="火灵 + 蝠群 + 幽影高速突袭">⚡ 速突</button>
+              <button class="preset-btn" data-preset="boom" title="爆破地精开路 + 史莱姆人海">💣 爆破</button>
+            </div>
           </div>
           <div id="unitShop" class="unit-shop"></div>
         </div>
@@ -124,12 +134,33 @@
               <button id="btnClearQueue" class="mini-btn">清空</button>
             </div>
           </div>
-          <div id="queueSummary" class="queue-summary">总生命 0 · 共 0 只</div>
-          <div id="queueList" class="queue-list"><span class="muted">点击上方兵种编排波次…</span></div>
+          <div id="queueSummary" class="queue-summary">总生命 0 · 共 0 只（可拖拽调序，点击移除）</div>
+          <div id="queueList" class="queue-list"><span class="muted">点击上方兵种或战术模板编排波次…</span></div>
         </div>
 
         <button id="btnLaunch" class="btn launch">⚔️ 吹响号角 · 全军出击</button>
       </aside>
+    </div>
+  </div>
+
+  <!-- Logistics Tech Modal -->
+  <div id="techOverlay" class="tech-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="techTitle">
+    <div class="tech-modal">
+      <div class="tech-head">
+        <div>
+          <h2 id="techTitle">🧪 魔王后勤科技</h2>
+          <p class="tech-sub">在战役关卡中赢得星级即可自动解锁永久后勤增益</p>
+        </div>
+        <button id="btnCloseTech" class="btn icon-btn" aria-label="关闭科技面板">✕</button>
+      </div>
+      <div id="techList" class="tech-list"></div>
+      <div class="tech-footer">
+        <label class="pure-toggle">
+          <input type="checkbox" id="chkPureMode" />
+          <span>纯净挑战模式（暂时禁用所有科技加成）</span>
+        </label>
+        <span id="techStarCount" class="star-pill">★ 0 / 24</span>
+      </div>
     </div>
   </div>
 
